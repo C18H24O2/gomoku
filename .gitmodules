@@ -1,0 +1,9 @@
+[submodule "third-party/raygui"]
+	path = third-party/raygui
+	url = https://github.com/raysan5/raygui
+[submodule "third-party/raylib"]
+	path = third-party/raylib
+	url = https://github.com/raysan5/raylib
+[submodule "third-party/raylib-cpp"]
+	path = third-party/raylib-cpp
+	url = https://github.com/RobLoach/raylib-cpp
