@@ -23,6 +23,7 @@ RAYLIB_DIR := $(THIRD_PARTY_DIR)/raylib/src
 RAYLIB_LIB := $(RAYLIB_DIR)/libraylib.a
 RAYGUI_DIR := $(THIRD_PARTY_DIR)/raygui/src
 RAYLIB_CPP_DIR  := $(THIRD_PARTY_DIR)/raylib-cpp
+AUTONIXGL_DIR  := $(THIRD_PARTY_DIR)/autonixgl
 
 CC := clang
 CXX := clang++
@@ -31,7 +32,7 @@ ifneq ($(USE_WARNINGS), 1)
 CXXFLAGS += -Werror
 endif
 CXXFLAGS += -std=c++23
-CXXFLAGS += -I$(RAYLIB_DIR) -I$(RAYGUI_DIR) -I$(THIRD_PARTY_DIR) -I$(RAYLIB_CPP_DIR)/include
+CXXFLAGS += -I$(RAYLIB_DIR) -I$(RAYGUI_DIR) -I$(THIRD_PARTY_DIR) -I$(RAYLIB_CPP_DIR)/include -I$(AUTONIXGL_DIR)
 LDFLAGS := -flto $(RAYLIB_LIB) -lX11
 
 ifeq ($(DEBUG), 1)

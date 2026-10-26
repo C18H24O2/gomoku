@@ -7,3 +7,6 @@
 [submodule "third-party/raylib-cpp"]
 	path = third-party/raylib-cpp
 	url = https://github.com/RobLoach/raylib-cpp
+[submodule "third-party/autonixgl"]
+	path = third-party/autonixgl
+	url = https://codeberg.org/dyn/autonixgl/
