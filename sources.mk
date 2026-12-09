@@ -1,1 +1,1 @@
-SRCS += main.cpp
+SRCS += main.cpp lobby.cpp window.cpp
