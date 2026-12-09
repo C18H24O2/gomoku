@@ -27,12 +27,12 @@ AUTONIXGL_DIR  := $(THIRD_PARTY_DIR)/autonixgl
 
 CC := clang
 CXX := clang++
-CXXFLAGS := -Wall -Wextra -I$(INCLUDE_DIR) -march=native -mtune=native -O2 -flto
+CXXFLAGS := -Wall -Wextra -I$(INCLUDE_DIR) -march=native -mtune=native -O2 -flto -MMD -MP
 ifneq ($(USE_WARNINGS), 1)
 CXXFLAGS += -Werror
 endif
 CXXFLAGS += -std=c++23
-CXXFLAGS += -I$(RAYLIB_DIR) -I$(RAYGUI_DIR) -I$(THIRD_PARTY_DIR) -I$(RAYLIB_CPP_DIR)/include -I$(AUTONIXGL_DIR)
+CXXFLAGS += -I$(RAYLIB_DIR) -isystem$(RAYGUI_DIR) -I$(THIRD_PARTY_DIR) -I$(RAYLIB_CPP_DIR)/include -I$(AUTONIXGL_DIR)
 LDFLAGS := -flto $(RAYLIB_LIB) -lX11
 
 ifeq ($(DEBUG), 1)
@@ -81,3 +81,5 @@ compile_commands.json: oclean
 .PHONY: re
 re: fclean
 	@$(MAKE) -j$(shell nproc) $(NAME)
+
+-include $(OBJS:.o=.d)
