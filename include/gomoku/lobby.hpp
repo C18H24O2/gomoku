@@ -6,13 +6,14 @@
 /*   By: jsauvain <jsauvain@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/09 15:45:50 by jsauvain          #+#    #+#             */
-/*   Updated: 2026/12/10 17:54:11 by jsauvain         ###   ########.fr       */
+/*   Updated: 2026/12/11 18:33:39 by jsauvain         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #pragma once
 
 #include <string>
+#include "gomoku/fonts.hpp"
 
 enum class Mode {
     AgainstAI,
@@ -34,7 +35,7 @@ enum class Opening {
 
 class Lobby {
     public:
-        Lobby(void);
+        Lobby(const Fonts &fonts);
 
         void update_and_draw(void);
         
@@ -45,4 +46,5 @@ class Lobby {
         Opening     selected_opening = Opening::Standard;
         bool        opening_edit = false;
         std::string opening_list;
+        Fonts       fonts;
 };

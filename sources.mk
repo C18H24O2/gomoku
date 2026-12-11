@@ -1,1 +1,1 @@
-SRCS += main.cpp lobby.cpp window.cpp
+SRCS += main.cpp lobby.cpp window.cpp fonts.cpp
