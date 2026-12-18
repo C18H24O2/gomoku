@@ -6,18 +6,23 @@
 /*   By: jsauvain <jsauvain@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/09 15:39:23 by jsauvain          #+#    #+#             */
-/*   Updated: 2026/12/11 18:42:32 by jsauvain         ###   ########.fr       */
+/*   Updated: 2026/12/18 02:38:21 by jsauvain         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #define RAYGUI_IMPLEMENTATION
 #include <raygui.h>
 #include <raylib.h>
-#include "gomoku/lobby.hpp"
 #include <iterator>
 #include <span>
+#include <algorithm>
+#include "gomoku/lobby.hpp"
 #include "gomoku/fonts.hpp"
 
+#define DESIGN_WIDTH			1920.0f
+#define DESIGN_HEIGHT			1080.0f
+#define LEFT_MARGIN				77.0f
+#define TOP_MARGIN				162.0f
 #define COLOR_BACKGROUND		0x16202AFF
 #define COLOR_SURFACE			0x1F2B37FF
 #define COLOR_BORDER			0x334455FF
@@ -47,65 +52,124 @@
 #define BUTTON_HEIGHT			85.0f
 #define COLUMN_GAP				20.0f
 
-template <typename T>
-struct Option {
-    T        	value;
-    const char  *label;
-};
-
-struct ButtonStyle {
-	unsigned int	border_color_normal;
-	unsigned int	base_color_normal;
-	unsigned int	text_color_normal;
-	unsigned int	border_color_focused;
-	unsigned int	base_color_focused;
-	unsigned int	text_color_focused;
-	unsigned int	border_color_pressed;
-	unsigned int	base_color_pressed;
-	unsigned int	text_color_pressed;
-};
-
-constexpr ButtonStyle play_style = {
-	COLOR_SELECTED, COLOR_SELECTED, COLOR_ON_SELECTED,
-	COLOR_SELECTED_HOVER, COLOR_SELECTED_HOVER, COLOR_ON_SELECTED,
-	COLOR_SELECTED_HOVER, COLOR_TRANSPARENT, COLOR_TEXT
-};
-
-constexpr ButtonStyle load_style = {
-	COLOR_OUTLINE, COLOR_TRANSPARENT, COLOR_TEXT,
-	COLOR_OUTLINE, COLOR_HOVER, COLOR_TEXT,
-	COLOR_OUTLINE, COLOR_TRANSPARENT, COLOR_TEXT
-};
-
-constexpr ButtonStyle quit_style = load_style;
-
-constexpr Option<Mode> mode_options[] = {
-	{Mode::AgainstAI, "Against AI"},
-	{Mode::Hotseat, "Hotseat"},
-	{Mode::AIAgainstAI, "AI Against AI"},
-};
-
-constexpr Option<bool> who_starts_options[] = {
-	{true, "Me"},
-	{false, "Opponent"}
-};
-
-constexpr Option<Difficulty> difficulty_options[] = {
-	{Difficulty::Easy, "Easy"},
-	{Difficulty::Medium, "Medium"},
-	{Difficulty::Hard, "Hard"},
-};
-
-constexpr Option<Opening> opening_options[] = {
-	{Opening::Standard, "Standard"},
-	{Opening::Pro, "Pro"},
-	{Opening::Swap, "Swap"},
-};
-
-
 namespace {
-	float get_button_width(float column_width, float nb_buttons) {
-		return (column_width - BUTTON_GAP * (nb_buttons - 1)) / nb_buttons;
+	struct ButtonStyle {
+		// Normal
+		unsigned int	border_color_normal;
+		unsigned int	base_color_normal;
+		unsigned int	text_color_normal;
+	
+		// Focused
+		unsigned int	border_color_focused;
+		unsigned int	base_color_focused;
+		unsigned int	text_color_focused;
+	
+		// Pressed
+		unsigned int	border_color_pressed;
+		unsigned int	base_color_pressed;
+		unsigned int	text_color_pressed;
+	};
+	
+	constexpr ButtonStyle play_style = {
+		// Normal
+		COLOR_SELECTED, COLOR_SELECTED, COLOR_ON_SELECTED,
+		// Focused
+		COLOR_SELECTED_HOVER, COLOR_SELECTED_HOVER, COLOR_ON_SELECTED,
+		// Pressed
+		COLOR_SELECTED_HOVER, COLOR_TRANSPARENT, COLOR_TEXT
+	};
+	
+	constexpr ButtonStyle load_style = {
+		// Normal
+		COLOR_OUTLINE, COLOR_TRANSPARENT, COLOR_TEXT,
+		// Focused
+		COLOR_OUTLINE, COLOR_HOVER, COLOR_TEXT,
+		// Pressed
+		COLOR_OUTLINE, COLOR_TRANSPARENT, COLOR_TEXT
+	};
+	
+	constexpr ButtonStyle quit_style = load_style;
+	
+	template <typename T>
+	struct Option {
+	    T        	value;
+	    const char  *label;
+	};
+	
+	constexpr Option<Mode> mode_options[] = {
+		{Mode::AgainstAI, "Against AI"},
+		{Mode::Hotseat, "Hotseat"},
+		{Mode::AIAgainstAI, "AI Against AI"},
+	};
+	
+	constexpr Option<bool> who_starts_options[] = {
+		{true, "Me"},
+		{false, "Opponent"}
+	};
+	
+	constexpr Option<Difficulty> difficulty_options[] = {
+		{Difficulty::Easy, "Easy"},
+		{Difficulty::Medium, "Medium"},
+		{Difficulty::Hard, "Hard"},
+	};
+	
+	struct OpeningOption {
+		Opening		opening;
+		const char	*name;
+		const char	*description;
+		const char	*starter_hint;
+	};
+	
+	constexpr OpeningOption opening_options[] = {
+		{
+			Opening::Standard,
+			"Standard",
+			"No restrictions. Black moves first and can play anywhere.",
+			"The starting player plays black."
+		},
+		{
+			Opening::Pro,
+			"Pro",
+			"Black opens at the center. Its second stone must be 3+ points away.",
+			"The starting player plays black."
+		},
+		{
+			Opening::Swap,
+			"Swap",
+			"One player places 2 black stones and 1 white. The other picks a color.",
+			"The starting player places the first 3 stones."
+		},
+	};
+
+	struct Layout {
+		float	scale;
+
+		// Positions
+		float	lobby_pos_x;
+		float	lobby_pos_y;
+		float	content_width;
+
+		// Spacing
+		float	padding;
+		float	margin;
+		float	button_gap;
+		float	column_gap;
+
+		// Sizes
+		float	button_height;
+		float	radius;
+
+		// Font sizes
+		float	title_fontsize;
+		float	subtitle_fontsize;
+		float	options_fontsize;
+		float	description_fontsize;
+		float	button_fontsize;
+		float	play_fontsize;
+	};
+
+	float get_button_width(float column_width, float nb_buttons, float button_gap) {
+		return (column_width - button_gap * (nb_buttons - 1)) / nb_buttons;
 	}
 
 	float draw_text(
@@ -126,96 +190,101 @@ namespace {
 		return font_size;
 	}
 	
-	float draw_title(Fonts fonts, float pos_x, float pos_y) {
+	float draw_title(const Fonts &fonts, float pos_x, float pos_y, const Layout &layout) {
 		DrawCircleV(
-			Vector2{pos_x + RADIUS, pos_y + TITLE_FONTSIZE / 2.0f},
-			RADIUS + 1, GetColor(COLOR_STONE_EDGE)
+			Vector2{pos_x + layout.radius, pos_y + layout.title_fontsize / 2.0f},
+			layout.radius + 1, GetColor(COLOR_STONE_EDGE)
 		);
 		DrawCircleV(
-			Vector2{pos_x + RADIUS, pos_y + TITLE_FONTSIZE / 2.0f},
-			RADIUS, GetColor(COLOR_STONE_BLACK)
+			Vector2{pos_x + layout.radius, pos_y + layout.title_fontsize / 2.0f},
+			layout.radius, GetColor(COLOR_STONE_BLACK)
 		);
 		DrawCircleV(
-			Vector2{pos_x + 2 * RADIUS, pos_y + TITLE_FONTSIZE / 2.0f},
-			RADIUS, GetColor(COLOR_TITLE)
+			Vector2{pos_x + 2 * layout.radius, pos_y + layout.title_fontsize / 2.0f},
+			layout.radius, GetColor(COLOR_TITLE)
 		);
 		draw_text(
-			fonts.title, TITLE_FONTSIZE,
+			fonts.title, layout.title_fontsize,
 			"Gomoku",
-			pos_x + 4 * RADIUS, pos_y,
+			pos_x + 4 * layout.radius, pos_y,
 			GetColor(COLOR_TITLE)
 		);
 		draw_text(
-			fonts.text, SUBTITLE_FONTSIZE,
+			fonts.text, layout.subtitle_fontsize,
 			"Align five or more stones, or capture ten of your opponent's.",
-			pos_x, pos_y + TITLE_FONTSIZE,
+			pos_x, pos_y + layout.title_fontsize,
 			GetColor(COLOR_MUTED)
 		);
-	
-		return TITLE_FONTSIZE + SUBTITLE_FONTSIZE + 2 * PADDING;
+
+		return layout.title_fontsize + layout.subtitle_fontsize + 2 * layout.padding;
 	}
 
 	template <typename T>
 	float draw_component(
 		Font font, const char *component_label,
 		std::span<const Option<T>> options, T &component_option,
-		float pos_x, float pos_y, float width
+		float pos_x, float pos_y, float width, const Layout &layout
 	) {
 		draw_text(
-			font, OPTIONS_FONTSIZE,
+			font, layout.options_fontsize,
 			component_label,
 			pos_x, pos_y,
 			GetColor(COLOR_LABEL)
 		);
-		
+
 		float nb_buttons = std::size(options);
-		float button_width = get_button_width(width, nb_buttons);
+		float button_width = get_button_width(width, nb_buttons, layout.button_gap);
 		Rectangle bounds = {
-			pos_x, pos_y + OPTIONS_FONTSIZE + PADDING,
-			button_width, BUTTON_HEIGHT
+			pos_x, pos_y + layout.options_fontsize + layout.padding,
+			button_width, layout.button_height
 		};
-	
+
 		for (const Option<T> &option : options) {
 			bool is_active = component_option == option.value;
 			int result = GuiToggle(bounds, option.label, &is_active);
 			if (result == RESULT_CHANGED) {
 				component_option = option.value;
 			}
-			bounds.x += button_width + BUTTON_GAP;
+			bounds.x += button_width + layout.button_gap;
 		}
-		
-		return OPTIONS_FONTSIZE + PADDING + bounds.height;
+
+		return layout.options_fontsize + layout.padding + bounds.height;
+	}
+
+	int get_opening_index(Opening selected_opening) {
+		int idx = 0;
+		for (const OpeningOption &option : opening_options) {
+			if (option.opening == selected_opening){
+				return idx;
+			}
+			idx++;
+		}
+		return 0;
 	}
 
 	float draw_opening(
 		Font font, const std::string &opening_list, Opening &selected_opening,
-		bool &opening_edit, float pos_x, float pos_y, float width
+		bool &opening_edit, float pos_x, float pos_y, float width, const Layout &layout
 	) {
 		draw_text(
-			font, OPTIONS_FONTSIZE,
+			font, layout.options_fontsize,
 			"OPENING",
 			pos_x, pos_y,
 			GetColor(COLOR_LABEL)
 		);
 
 		Rectangle bounds = {
-			pos_x, pos_y + OPTIONS_FONTSIZE + PADDING,
-			width, BUTTON_HEIGHT
+			pos_x, pos_y + layout.options_fontsize + layout.padding,
+			width, layout.button_height
 		};
-		int is_active = 0;
-		for (const Option<Opening> &option : opening_options) {
-			if (option.value == selected_opening){
-				break;
-			}
-			is_active++;
-		}
-		int result = GuiDropdownBox(bounds, opening_list.c_str(), &is_active, opening_edit);
+		int opening_idx = get_opening_index(selected_opening);
+		int result = GuiDropdownBox(bounds, opening_list.c_str(), &opening_idx, opening_edit);
 		if (result) {
 			opening_edit = !opening_edit;
 		}
-		selected_opening = opening_options[is_active].value;
+		selected_opening = opening_options[opening_idx].opening;
 
-		return OPTIONS_FONTSIZE + PADDING + bounds.height;
+		return layout.options_fontsize + layout.padding + bounds.height;
 	}
 
 	void apply_button_style(const ButtonStyle &style) {
@@ -230,24 +299,26 @@ namespace {
 		GuiSetStyle(BUTTON, TEXT_COLOR_PRESSED, style.text_color_pressed);
 	}
 
-	void draw_play_and_quit_buttons(Fonts fonts, float pos_x, float pos_y, float width) {
-		float button_width = get_button_width(width, 2);
-		
+	void draw_play_and_quit_buttons(
+		const Fonts &fonts, float pos_x, float pos_y,
+		float width, const Layout &layout
+	) {
+		const float button_width = get_button_width(width, 2, layout.button_gap);
 		// Play
 		Rectangle bounds = {
-			pos_x, pos_y + OPTIONS_FONTSIZE + PADDING,
-			button_width * 0.4f, BUTTON_HEIGHT
+			pos_x, pos_y + layout.options_fontsize + layout.padding,
+			button_width * 0.4f, layout.button_height
 		};
 		GuiSetFont(fonts.title);
-		GuiSetStyle(DEFAULT, TEXT_SIZE, PLAY_FONTSIZE);
+		GuiSetStyle(DEFAULT, TEXT_SIZE, static_cast<int>(layout.play_fontsize));
 		apply_button_style(play_style);
 		GuiButton(bounds, "Play");
-		
+
 		// Load a game
-		bounds.x += button_width * 0.4f + BUTTON_GAP;
+		bounds.x += button_width * 0.4f + layout.button_gap;
 		bounds.width = button_width * 0.4f;
 		GuiSetFont(fonts.ui);
-		GuiSetStyle(DEFAULT, TEXT_SIZE, BUTTON_FONTSIZE);
+		GuiSetStyle(DEFAULT, TEXT_SIZE, static_cast<int>(layout.button_fontsize));
 		apply_button_style(load_style);
 		GuiButton(bounds, "Load a game");
 
@@ -262,7 +333,6 @@ namespace {
 Lobby::Lobby(const Fonts &fonts) {
 	GuiSetStyle(DEFAULT, BACKGROUND_COLOR, COLOR_SURFACE);
 	GuiSetStyle(DEFAULT, LINE_COLOR, COLOR_BORDER);
-	GuiSetStyle(DEFAULT, TEXT_SIZE, BUTTON_FONTSIZE);
 	GuiSetStyle(DEFAULT, BASE_COLOR_NORMAL, COLOR_SURFACE);
 	GuiSetStyle(DEFAULT, BORDER_COLOR_NORMAL, COLOR_BORDER);
 	GuiSetStyle(DEFAULT, TEXT_COLOR_NORMAL, COLOR_CONTROL_TEXT);
@@ -275,11 +345,11 @@ Lobby::Lobby(const Fonts &fonts) {
 	GuiSetStyle(DROPDOWNBOX, TEXT_COLOR_NORMAL, COLOR_TEXT);
 	GuiSetStyle(DROPDOWNBOX, DROPDOWN_ARROW_HIDDEN, 1);
 
-	for (const Option<Opening> &opening : opening_options) {
+	for (const OpeningOption &opening : opening_options) {
 		if (!this->opening_list.empty()) {
 			this->opening_list += ";";
 		}
-		this->opening_list += opening.label;
+		this->opening_list += opening.name;
 	}
 
 	this->fonts = fonts;
@@ -290,91 +360,105 @@ void Lobby::update_and_draw(void) {
 	ClearBackground(GetColor(COLOR_BACKGROUND));
 
 	float screen_width = static_cast<float>(GetScreenWidth());
-	float lobby_pos_x = screen_width * 0.04f;
-	float lobby_pos_y = static_cast<float>(GetScreenHeight()) * 0.15f;
-	float content_width = (screen_width - lobby_pos_x * 2.0f) / 2.0f;
-	
+	float screen_height = static_cast<float>(GetScreenHeight());
+	float scale = std::min(screen_width / DESIGN_WIDTH, screen_height / DESIGN_HEIGHT);
+	float origin_x = (screen_width - DESIGN_WIDTH * scale) / 2;
+	float origin_y = (screen_height - DESIGN_HEIGHT * scale) / 2;
+	const Layout layout = {
+		.scale = scale,
+		.lobby_pos_x = origin_x + LEFT_MARGIN * scale,
+		.lobby_pos_y = origin_y + TOP_MARGIN * scale,
+		.content_width = ((DESIGN_WIDTH - LEFT_MARGIN * 2.0f) / 2.0f) * scale,
+		.padding = PADDING * scale,
+		.margin = MARGIN * scale,
+		.button_gap = BUTTON_GAP * scale,
+		.column_gap = COLUMN_GAP * scale,
+		.button_height = BUTTON_HEIGHT * scale,
+		.radius = RADIUS * scale,
+		.title_fontsize = TITLE_FONTSIZE * scale,
+		.subtitle_fontsize = SUBTITLE_FONTSIZE * scale,
+		.options_fontsize = OPTIONS_FONTSIZE * scale,
+		.description_fontsize = DESCRIPTION_FONTSIZE * scale,
+		.button_fontsize = BUTTON_FONTSIZE * scale,
+		.play_fontsize = PLAY_FONTSIZE * scale,
+	};
+
+	GuiSetStyle(DEFAULT, TEXT_SIZE, static_cast<int>(layout.button_fontsize));
+
 	// Title
-	float pos_y = draw_title(this->fonts, lobby_pos_x, lobby_pos_y) + lobby_pos_y + MARGIN;
+	float pos_y = draw_title(
+		this->fonts, layout.lobby_pos_x, layout.lobby_pos_y, layout
+	) + layout.lobby_pos_y + layout.margin;
 
 	// Mode
 	pos_y += draw_component<Mode>(
 		this->fonts.ui,
 		"MODE", mode_options, this->mode,
-		lobby_pos_x, pos_y, content_width
-	) + MARGIN;
+		layout.lobby_pos_x, pos_y, layout.content_width, layout
+	) + layout.margin;
 
-	// Who Starts ?
-	// Difficulty
-	float difficulty_pos_x = lobby_pos_x;
-	float column_width = content_width / 2.0f - COLUMN_GAP / 2.0f;
-	switch (this->mode) {
-		case Mode::AgainstAI:
-			difficulty_pos_x += column_width + COLUMN_GAP;
-			draw_component<bool>(
-				this->fonts.ui,
-				"WHO STARTS ?", who_starts_options, this->user_start,
-				lobby_pos_x, pos_y, column_width
-			);
-			pos_y += draw_component<Difficulty>(
-				this->fonts.ui,
-				"DIFFICULTY", difficulty_options, this->difficulty,
-				difficulty_pos_x, pos_y, column_width
-			);
-			break;
+	// Who Starts + Difficulty
+	bool show_who_starts = this->mode != Mode::AIAgainstAI;
+	bool show_difficulty = this->mode != Mode::Hotseat;
+	bool show_both = show_who_starts && show_difficulty;
 
-		case Mode::Hotseat:
-			pos_y += draw_component<bool>(
-				this->fonts.ui,
-				"WHO STARTS ?", who_starts_options, this->user_start,
-				lobby_pos_x, pos_y, content_width
-			);
-			break;
-
-		case Mode::AIAgainstAI:
-			pos_y += draw_component<Difficulty>(
-				this->fonts.ui,
-				"DIFFICULTY", difficulty_options, this->difficulty,
-				difficulty_pos_x, pos_y, content_width
-			);
-			break;
+	float column_width = layout.content_width / 2.0f - layout.column_gap / 2.0f;
+	float component_width = show_both ? column_width : layout.content_width;
+	float difficulty_pos_x = show_both
+		? layout.lobby_pos_x + column_width + layout.column_gap
+		: layout.lobby_pos_x;
+	float row_height = 0.0f;
+	if (show_who_starts) {
+		row_height = draw_component<bool>(
+			this->fonts.ui,
+			"WHO STARTS ?", who_starts_options, this->user_start,
+			layout.lobby_pos_x, pos_y, component_width, layout
+		);
 	}
-	const char *description = (this->selected_opening == Opening::Swap)
-			? "The starting player places the first 3 stones."
-			: "The starting player plays black.";
+	if (show_difficulty) {
+		row_height = draw_component<Difficulty>(
+			this->fonts.ui,
+			"DIFFICULTY", difficulty_options, this->difficulty,
+			difficulty_pos_x, pos_y, component_width, layout
+		);
+	}
+	pos_y += row_height;
+	int opening_idx = get_opening_index(this->selected_opening);
 	pos_y += draw_text(
-		this->fonts.text, DESCRIPTION_FONTSIZE,
-		description,
-		lobby_pos_x, pos_y + 2 * PADDING,
+		this->fonts.text, layout.description_fontsize,
+		opening_options[opening_idx].starter_hint,
+		layout.lobby_pos_x,
+		pos_y + 2 * layout.padding,
 		GetColor(COLOR_MUTED)
-	) + 2 * PADDING + MARGIN;
+	) + 2 * layout.padding + layout.margin;
 
 	// Opening
 	pos_y += draw_opening(
 		this->fonts.ui, this->opening_list,
 		this->selected_opening, this->opening_edit,
-		lobby_pos_x, pos_y, content_width
+		layout.lobby_pos_x, pos_y, layout.content_width, layout
 	);
 	if (!this->opening_edit) {
-		std::string opening_description;
-		if (this->selected_opening == Opening::Standard) {
-			opening_description = "No restrictions. Black moves first and can play anywhere.";
-		} else if (this->selected_opening == Opening::Pro) {
-			opening_description = "Black opens at the center. Its second stone must be 3+ points away.";
-		} else if (this->selected_opening == Opening::Swap) {
-			opening_description = "One player places 2 black stones and 1 white. The other picks a color.";
-		}
+		opening_idx = get_opening_index(this->selected_opening);
 		draw_text(
-			this->fonts.text, DESCRIPTION_FONTSIZE,
-			opening_description.c_str(),
-			lobby_pos_x, pos_y + 2 * PADDING,
+			this->fonts.text,
+			layout.description_fontsize,
+			opening_options[opening_idx].description,
+			layout.lobby_pos_x,
+			pos_y + 2 * layout.padding,
 			GetColor(COLOR_MUTED)
 		);
 	}
 
 	// Start game or quit buttons
 	if (!this->opening_edit) {
-		draw_play_and_quit_buttons(this->fonts, lobby_pos_x, pos_y + 2 * MARGIN, content_width);
+		draw_play_and_quit_buttons(
+			this->fonts,
+			layout.lobby_pos_x,
+			pos_y + 2 * layout.margin,
+			layout.content_width,
+			layout
+		);
 	}
 
 	// Draw gomoku board
